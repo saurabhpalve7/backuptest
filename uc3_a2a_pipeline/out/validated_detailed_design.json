@@ -1,0 +1,615 @@
+{
+  "specification_id": "design-BasicCalculatorAgent",
+  "process": "ASPICE SWE.3",
+  "source_xml_path": "E:\\uc3-engineering-agent-platform\\basic_cal_1.xml",
+  "source_xml": {
+    "model_name": "BasicCalculatorAgent",
+    "requirements": [
+      {
+        "id": "FR-01",
+        "name": "NumericInput",
+        "text": "The system shall accept numeric input from the user.",
+        "type": "Functional",
+        "verifyBy": "UnitTest"
+      },
+      {
+        "id": "FR-02",
+        "name": "AdditionOperation",
+        "text": "The system shall perform addition between two numeric values.",
+        "type": "Functional",
+        "verifyBy": "UnitTest"
+      },
+      {
+        "id": "FR-03",
+        "name": "SubtractionOperation",
+        "text": "The system shall perform subtraction between two numeric values.",
+        "type": "Functional",
+        "verifyBy": "UnitTest"
+      },
+      {
+        "id": "FR-04",
+        "name": "MultiplicationOperation",
+        "text": "The system shall perform multiplication between two numeric values.",
+        "type": "Functional",
+        "verifyBy": "UnitTest"
+      },
+      {
+        "id": "FR-05",
+        "name": "DivisionOperation",
+        "text": "The system shall perform division between two numeric values and prevent division by zero.",
+        "type": "Functional",
+        "verifyBy": "UnitTest"
+      },
+      {
+        "id": "UI-01",
+        "name": "BasicKeypad",
+        "text": "The system shall provide a keypad for numeric and operator input.",
+        "type": "UserInterface",
+        "verifyBy": "Inspection"
+      },
+      {
+        "id": "UI-02",
+        "name": "ResultDisplay",
+        "text": "The system shall display the calculation result to the user.",
+        "type": "UserInterface",
+        "verifyBy": "Inspection"
+      },
+      {
+        "id": "ER-01",
+        "name": "ErrorHandling",
+        "text": "The system shall display an error message for invalid operations.",
+        "type": "ErrorHandling",
+        "verifyBy": "UnitTest"
+      }
+    ],
+    "architecture_blocks": [
+      {
+        "id": "B1",
+        "name": "InputHandler",
+        "interfaces": {
+          "inputs": ["NumericKeyPress", "OperatorKeyPress"],
+          "outputs": ["OperandPair"]
+        },
+        "allocatedRequirements": ["FR-01", "UI-01"]
+      },
+      {
+        "id": "B2",
+        "name": "ArithmeticEngine",
+        "interfaces": {
+          "inputs": ["OperandPair"],
+          "outputs": ["CalculationResult"]
+        },
+        "allocatedRequirements": ["FR-02", "FR-03", "FR-04", "FR-05"]
+      },
+      {
+        "id": "B3",
+        "name": "ErrorHandler",
+        "interfaces": {
+          "inputs": ["CalculationResult"],
+          "outputs": ["ErrorMessage"]
+        },
+        "allocatedRequirements": ["ER-01"]
+      },
+      {
+        "id": "B4",
+        "name": "DisplayUnit",
+        "interfaces": {
+          "inputs": ["CalculationResult"],
+          "outputs": ["VisualOutput"]
+        },
+        "allocatedRequirements": ["UI-02"]
+      }
+    ],
+    "traceability": [
+      { "requirement": "FR-01", "component": "InputHandler" },
+      { "requirement": "FR-02", "component": "ArithmeticEngine" },
+      { "requirement": "FR-03", "component": "ArithmeticEngine" },
+      { "requirement": "FR-04", "component": "ArithmeticEngine" },
+      { "requirement": "FR-05", "component": "ArithmeticEngine" },
+      { "requirement": "UI-01", "component": "InputHandler" },
+      { "requirement": "UI-02", "component": "DisplayUnit" },
+      { "requirement": "ER-01", "component": "ErrorHandler" }
+    ]
+  },
+  "static_aspects": {
+    "interfaces": [
+      {
+        "component": "InputHandler",
+        "interface_name": "NumericKeyPress",
+        "direction": "input",
+        "data_type": "NumericKeyPressType",
+        "parameters": {
+          "key_label": "string",
+          "key_code": "int",
+          "press_duration_ms": "int"
+        },
+        "input_range": "key_code: 48..57; press_duration_ms: 0..5000",
+        "input_unit": "key_code: ascii; press_duration_ms: ms",
+        "validation_rules": "Accept only digit keys 0..9; key_label length = 1; key_code must match key_label; press_duration_ms <= 5000",
+        "error_handling": "Reject non-digit input and generate invalid_input status within 20ms",
+        "preconditions": "Keypad subsystem initialized and input focus active",
+        "postconditions": "Validated digit appended to current operand buffer",
+        "performance_constraints": "Input validation and buffering completed in < 20ms"
+      },
+      {
+        "component": "InputHandler",
+        "interface_name": "OperatorKeyPress",
+        "direction": "input",
+        "data_type": "OperatorKeyPressType",
+        "parameters": {
+          "operator_symbol": "string",
+          "key_code": "int",
+          "press_duration_ms": "int"
+        },
+        "input_range": "key_code: 42..47; press_duration_ms: 0..5000",
+        "input_unit": "key_code: ascii; press_duration_ms: ms",
+        "validation_rules": "Accept only '+', '-', '*', '/'; operator_symbol length = 1; operator entry allowed only after first operand contains at least one digit",
+        "error_handling": "Reject unsupported operator and generate invalid_operation status within 20ms",
+        "preconditions": "At least one numeric digit already captured for operand_a",
+        "postconditions": "Current operator stored for expression assembly",
+        "performance_constraints": "Operator validation and state update completed in < 20ms"
+      },
+      {
+        "component": "InputHandler",
+        "interface_name": "OperandPair",
+        "direction": "output",
+        "data_type": "OperandPairType",
+        "parameters": {
+          "operand_a": "float",
+          "operand_b": "float",
+          "operator_symbol": "string"
+        },
+        "input_range": "operand_a: -1000000000.0..1000000000.0; operand_b: -1000000000.0..1000000000.0",
+        "input_unit": "operand_a: unitless; operand_b: unitless",
+        "validation_rules": "Emit only when operand_a, operand_b, and operator_symbol are complete; operator_symbol must be one of '+', '-', '*', '/'",
+        "error_handling": "Do not emit partial expression; retain buffered input and raise parse_error status if conversion fails",
+        "preconditions": "Two numeric operands and one valid operator collected",
+        "postconditions": "Complete expression forwarded to ArithmeticEngine",
+        "performance_constraints": "Expression packaging and dispatch completed in < 30ms"
+      },
+      {
+        "component": "ArithmeticEngine",
+        "interface_name": "OperandPair",
+        "direction": "input",
+        "data_type": "OperandPairType",
+        "parameters": {
+          "operand_a": "float",
+          "operand_b": "float",
+          "operator_symbol": "string"
+        },
+        "input_range": "operand_a: -1000000000.0..1000000000.0; operand_b: -1000000000.0..1000000000.0",
+        "input_unit": "operand_a: unitless; operand_b: unitless",
+        "validation_rules": "Accept only complete expressions with supported operator symbols; verify finite numeric values; for division operator_symbol='/' and operand_b != 0.0",
+        "error_handling": "Set status=ERROR and error_code for malformed input or division by zero within 10ms",
+        "preconditions": "Expression package received from InputHandler",
+        "postconditions": "Operation request accepted for execution or rejected with deterministic error code",
+        "performance_constraints": "Input verification completed in < 10ms"
+      },
+      {
+        "component": "ArithmeticEngine",
+        "interface_name": "CalculationResult",
+        "direction": "output",
+        "data_type": "CalculationResultType",
+        "parameters": {
+          "result_value": "float",
+          "status": "string",
+          "error_code": "int"
+        },
+        "input_range": "result_value: -1000000000000000000.0..1000000000000000000.0; error_code: 0..9999",
+        "input_unit": "result_value: unitless",
+        "validation_rules": "status must be one of 'OK' or 'ERROR'; error_code = 0 when status='OK'; error_code > 0 when status='ERROR'",
+        "error_handling": "For invalid operations output status='ERROR' with deterministic code 1001 for divide_by_zero or 1002 for invalid_operator",
+        "preconditions": "Operation execution completed or fault detected",
+        "postconditions": "Result or error status available to DisplayUnit and ErrorHandler",
+        "performance_constraints": "Computation and result publication completed in < 50ms"
+      },
+      {
+        "component": "ErrorHandler",
+        "interface_name": "CalculationResult",
+        "direction": "input",
+        "data_type": "CalculationResultType",
+        "parameters": {
+          "result_value": "float",
+          "status": "string",
+          "error_code": "int"
+        },
+        "input_range": "result_value: -1000000000000000000.0..1000000000000000000.0; error_code: 0..9999",
+        "input_unit": "result_value: unitless",
+        "validation_rules": "Process only messages with status='ERROR' or error_code > 0 for error visualization",
+        "error_handling": "Ignore status='OK' messages and remain idle",
+        "preconditions": "CalculationResult received from ArithmeticEngine",
+        "postconditions": "Human-readable error text determined for display path",
+        "performance_constraints": "Error classification completed in < 15ms"
+      },
+      {
+        "component": "ErrorHandler",
+        "interface_name": "ErrorMessage",
+        "direction": "output",
+        "data_type": "ErrorMessageType",
+        "parameters": {
+          "message_text": "string",
+          "error_code": "int",
+          "severity": "string"
+        },
+        "input_range": "error_code: 1000..9999",
+        "input_unit": "error_code: code",
+        "validation_rules": "severity must be one of 'warning' or 'error'; message_text length 1..128 characters",
+        "error_handling": "If error_code is unknown, output generic message 'Invalid operation' with severity='error' and code 1999",
+        "preconditions": "Error condition identified from CalculationResult",
+        "postconditions": "Error message emitted for user-facing presentation",
+        "performance_constraints": "Error message generation completed in < 20ms"
+      },
+      {
+        "component": "DisplayUnit",
+        "interface_name": "CalculationResult",
+        "direction": "input",
+        "data_type": "CalculationResultType",
+        "parameters": {
+          "result_value": "float",
+          "status": "string",
+          "error_code": "int"
+        },
+        "input_range": "result_value: -1000000000000000000.0..1000000000000000000.0; error_code: 0..9999",
+        "input_unit": "result_value: unitless",
+        "validation_rules": "Render numeric result only when status='OK'; suppress numeric output when status='ERROR'",
+        "error_handling": "On error status, wait for ErrorMessage path and preserve last valid result until replacement",
+        "preconditions": "CalculationResult received",
+        "postconditions": "Display rendering decision resolved",
+        "performance_constraints": "Display decision made in < 15ms"
+      },
+      {
+        "component": "DisplayUnit",
+        "interface_name": "VisualOutput",
+        "direction": "output",
+        "data_type": "VisualOutputType",
+        "parameters": {
+          "display_text": "string",
+          "display_mode": "string",
+          "refresh_time_ms": "int"
+        },
+        "input_range": "refresh_time_ms: 0..100",
+        "input_unit": "refresh_time_ms: ms",
+        "validation_rules": "display_mode must be one of 'result' or 'error'; display_text length 1..128 characters",
+        "error_handling": "If rendering fails, retry once within 30ms and then fall back to text 'DISPLAY ERROR'",
+        "preconditions": "Renderable content prepared",
+        "postconditions": "User-visible text updated on display hardware",
+        "performance_constraints": "Visible refresh completed in < 50ms"
+      }
+    ],
+    "data_types": [
+      {
+        "name": "NumericKeyPressType",
+        "type": "object",
+        "fields": {
+          "key_label": "string",
+          "key_code": "int",
+          "press_duration_ms": "int"
+        },
+        "range": "key_code: 48..57; press_duration_ms: 0..5000",
+        "unit": "key_code: ascii; press_duration_ms: ms",
+        "constraints": "key_label length = 1 and must represent digit 0..9"
+      },
+      {
+        "name": "OperatorKeyPressType",
+        "type": "object",
+        "fields": {
+          "operator_symbol": "string",
+          "key_code": "int",
+          "press_duration_ms": "int"
+        },
+        "range": "key_code: 42..47; press_duration_ms: 0..5000",
+        "unit": "key_code: ascii; press_duration_ms: ms",
+        "constraints": "operator_symbol length = 1 and value in ['+','-','*','/']"
+      },
+      {
+        "name": "OperandPairType",
+        "type": "object",
+        "fields": {
+          "operand_a": "float",
+          "operand_b": "float",
+          "operator_symbol": "string"
+        },
+        "range": "operand_a: -1000000000.0..1000000000.0; operand_b: -1000000000.0..1000000000.0",
+        "unit": "operand_a: unitless; operand_b: unitless",
+        "constraints": "operator_symbol in ['+','-','*','/']; operand values must be finite"
+      },
+      {
+        "name": "CalculationResultType",
+        "type": "object",
+        "fields": {
+          "result_value": "float",
+          "status": "string",
+          "error_code": "int"
+        },
+        "range": "result_value: -1000000000000000000.0..1000000000000000000.0; error_code: 0..9999",
+        "unit": "result_value: unitless; error_code: code",
+        "constraints": "status in ['OK','ERROR']; error_code = 0 when status='OK'; error_code > 0 when status='ERROR'"
+      },
+      {
+        "name": "ErrorMessageType",
+        "type": "object",
+        "fields": {
+          "message_text": "string",
+          "error_code": "int",
+          "severity": "string"
+        },
+        "range": "error_code: 1000..9999",
+        "unit": "error_code: code",
+        "constraints": "message_text length 1..128; severity in ['warning','error']"
+      },
+      {
+        "name": "VisualOutputType",
+        "type": "object",
+        "fields": {
+          "display_text": "string",
+          "display_mode": "string",
+          "refresh_time_ms": "int"
+        },
+        "range": "refresh_time_ms: 0..100",
+        "unit": "refresh_time_ms: ms",
+        "constraints": "display_text length 1..128; display_mode in ['result','error']"
+      },
+      {
+        "name": "OperandBufferType",
+        "type": "object",
+        "fields": {
+          "operand_a_text": "string",
+          "operand_b_text": "string",
+          "operator_symbol": "string"
+        },
+        "range": "operand_a_text length: 0..32; operand_b_text length: 0..32",
+        "unit": "text: characters",
+        "constraints": "Only digits and optional decimal point permitted in operand text; operator_symbol in ['','+','-','*','/']"
+      },
+      {
+        "name": "ErrorCatalogType",
+        "type": "array",
+        "fields": {
+          "entry": "object"
+        },
+        "range": "array length: 2..16",
+        "unit": "entries",
+        "constraints": "Each entry maps int error_code to string message_text and string severity"
+      }
+    ]
+  },
+  "dynamic_aspects": {
+    "interactions": [
+      {
+        "name": "FR-01-UI-01-Numeric-Input-Capture",
+        "type": "sequence",
+        "participants": ["InputHandler"],
+        "description": "InputHandler captures numeric keypad presses, validates digit content, and updates operand buffer to satisfy numeric input and keypad requirements.",
+        "message_flow": [
+          "User presses numeric key on keypad",
+          "InputHandler receives NumericKeyPress(key_label, key_code, press_duration_ms)",
+          "InputHandler validates digit range and timing",
+          "InputHandler appends digit to active operand buffer",
+          "InputHandler acknowledges buffered input state"
+        ],
+        "timing_constraints": "Each numeric key event shall be validated and buffered in < 20ms",
+        "error_handling": "Invalid non-digit key codes are rejected and internal invalid_input status is raised without forwarding malformed data",
+        "preconditions": "System powered and keypad interface initialized",
+        "postconditions": "At least one validated numeric digit is stored in operand buffer"
+      },
+      {
+        "name": "FR-02-Addition-Execution",
+        "type": "sequence",
+        "participants": ["InputHandler", "ArithmeticEngine", "DisplayUnit"],
+        "description": "Validated addition expression is transferred to ArithmeticEngine, computed, and displayed to satisfy addition operation requirement.",
+        "message_flow": [
+          "InputHandler emits OperandPair(operand_a, operand_b, '+')",
+          "ArithmeticEngine validates OperandPair and selects addition path",
+          "ArithmeticEngine computes result_value = operand_a + operand_b",
+          "ArithmeticEngine publishes CalculationResult(result_value, status='OK', error_code=0)",
+          "DisplayUnit receives CalculationResult and prepares display text",
+          "DisplayUnit emits VisualOutput(display_text, display_mode='result', refresh_time_ms)"
+        ],
+        "timing_constraints": "Total compute and display preparation time shall be < 50ms after OperandPair receipt",
+        "error_handling": "Malformed input is rejected by ArithmeticEngine with status='ERROR' and deterministic error_code",
+        "preconditions": "Two valid operands and operator '+' are available",
+        "postconditions": "Addition result is available for user display"
+      },
+      {
+        "name": "FR-03-Subtraction-Execution",
+        "type": "sequence",
+        "participants": ["InputHandler", "ArithmeticEngine", "DisplayUnit"],
+        "description": "Validated subtraction expression is transferred to ArithmeticEngine, computed, and displayed to satisfy subtraction operation requirement.",
+        "message_flow": [
+          "InputHandler emits OperandPair(operand_a, operand_b, '-')",
+          "ArithmeticEngine validates OperandPair and selects subtraction path",
+          "ArithmeticEngine computes result_value = operand_a - operand_b",
+          "ArithmeticEngine publishes CalculationResult(result_value, status='OK', error_code=0)",
+          "DisplayUnit receives CalculationResult and prepares display text",
+          "DisplayUnit emits VisualOutput(display_text, display_mode='result', refresh_time_ms)"
+        ],
+        "timing_constraints": "Total compute and display preparation time shall be < 50ms after OperandPair receipt",
+        "error_handling": "Malformed input is rejected by ArithmeticEngine with status='ERROR' and deterministic error_code",
+        "preconditions": "Two valid operands and operator '-' are available",
+        "postconditions": "Subtraction result is available for user display"
+      },
+      {
+        "name": "FR-04-Multiplication-Execution",
+        "type": "sequence",
+        "participants": ["InputHandler", "ArithmeticEngine", "DisplayUnit"],
+        "description": "Validated multiplication expression is transferred to ArithmeticEngine, computed, and displayed to satisfy multiplication operation requirement.",
+        "message_flow": [
+          "InputHandler emits OperandPair(operand_a, operand_b, '*')",
+          "ArithmeticEngine validates OperandPair and selects multiplication path",
+          "ArithmeticEngine computes result_value = operand_a * operand_b",
+          "ArithmeticEngine publishes CalculationResult(result_value, status='OK', error_code=0)",
+          "DisplayUnit receives CalculationResult and prepares display text",
+          "DisplayUnit emits VisualOutput(display_text, display_mode='result', refresh_time_ms)"
+        ],
+        "timing_constraints": "Total compute and display preparation time shall be < 50ms after OperandPair receipt",
+        "error_handling": "Malformed input is rejected by ArithmeticEngine with status='ERROR' and deterministic error_code",
+        "preconditions": "Two valid operands and operator '*' are available",
+        "postconditions": "Multiplication result is available for user display"
+      },
+      {
+        "name": "FR-05-Division-Execution-And-Protection",
+        "type": "sequence",
+        "participants": ["InputHandler", "ArithmeticEngine", "DisplayUnit", "ErrorHandler"],
+        "description": "Validated division expression is transferred to ArithmeticEngine, computed when legal, and protected against division by zero with deterministic error handling.",
+        "message_flow": [
+          "InputHandler emits OperandPair(operand_a, operand_b, '/')",
+          "ArithmeticEngine validates OperandPair and checks operand_b != 0.0",
+          "ArithmeticEngine computes result_value = operand_a / operand_b when divisor is non-zero",
+          "ArithmeticEngine publishes CalculationResult(result_value, status='OK', error_code=0) for valid division",
+          "ArithmeticEngine publishes CalculationResult(result_value=0.0, status='ERROR', error_code=1001) for divide_by_zero",
+          "DisplayUnit renders valid result path only when status='OK'",
+          "ErrorHandler converts error result to ErrorMessage for user presentation when status='ERROR'"
+        ],
+        "timing_constraints": "Division validation shall complete in < 10ms and result or error publication shall complete in < 50ms",
+        "error_handling": "Division by zero shall never execute numeric division and shall always emit deterministic error_code 1001",
+        "preconditions": "Two valid operands and operator '/' are available",
+        "postconditions": "Either a valid division result is displayed or a deterministic divide-by-zero error is issued"
+      },
+      {
+        "name": "UI-02-Result-Display",
+        "type": "sequence",
+        "participants": ["DisplayUnit"],
+        "description": "DisplayUnit formats and renders arithmetic results to satisfy result display requirement.",
+        "message_flow": [
+          "DisplayUnit receives CalculationResult with status='OK'",
+          "DisplayUnit formats result_value as display_text",
+          "DisplayUnit selects display_mode='result'",
+          "DisplayUnit refreshes screen hardware",
+          "DisplayUnit publishes VisualOutput(display_text, display_mode='result', refresh_time_ms)"
+        ],
+        "timing_constraints": "Visible refresh shall complete in < 50ms after valid CalculationResult receipt",
+        "error_handling": "If rendering fails, one retry shall occur within 30ms before fallback text 'DISPLAY ERROR' is emitted",
+        "preconditions": "Valid CalculationResult with status='OK' is available",
+        "postconditions": "Formatted numeric result is visible to the user"
+      },
+      {
+        "name": "ER-01-Invalid-Operation-Display",
+        "type": "sequence",
+        "participants": ["ArithmeticEngine", "ErrorHandler", "DisplayUnit"],
+        "description": "Invalid arithmetic operations are transformed into human-readable error messages and displayed to satisfy error handling requirement.",
+        "message_flow": [
+          "ArithmeticEngine publishes CalculationResult(status='ERROR', error_code)",
+          "ErrorHandler receives CalculationResult and classifies error_code",
+          "ErrorHandler generates ErrorMessage(message_text, error_code, severity='error')",
+          "DisplayUnit suppresses numeric result rendering on error status",
+          "DisplayUnit presents error-oriented visual output based on generated error information"
+        ],
+        "timing_constraints": "Error classification and user-visible error preparation shall complete in < 20ms after error result receipt",
+        "error_handling": "Unknown error codes shall be mapped to generic message 'Invalid operation' with code 1999",
+        "preconditions": "ArithmeticEngine has detected an invalid operation",
+        "postconditions": "A deterministic user-facing error message is available for display"
+      }
+    ],
+    "state_transitions": [
+      {
+        "component": "InputHandler",
+        "states": ["Idle", "CollectingOperandA", "OperatorSelected", "CollectingOperandB", "ExpressionReady"],
+        "transitions": [
+          "Idle -> CollectingOperandA on first valid NumericKeyPress",
+          "CollectingOperandA -> CollectingOperandA on subsequent valid NumericKeyPress",
+          "CollectingOperandA -> OperatorSelected on valid OperatorKeyPress",
+          "OperatorSelected -> CollectingOperandB on first valid NumericKeyPress for operand_b",
+          "CollectingOperandB -> CollectingOperandB on subsequent valid NumericKeyPress",
+          "CollectingOperandB -> ExpressionReady when operand_b is complete and expression parsing succeeds",
+          "Any active state -> same state on invalid key with internal error status only",
+          "ExpressionReady -> Idle after OperandPair dispatch acknowledgement"
+        ],
+        "consistency_rules": "Transitions are deterministic and preserve buffered input unless invalid data is rejected."
+      },
+      {
+        "component": "ArithmeticEngine",
+        "states": ["Idle", "ValidatingInput", "ExecutingOperation", "PublishingResult", "PublishingError"],
+        "transitions": [
+          "Idle -> ValidatingInput on OperandPair receipt",
+          "ValidatingInput -> ExecutingOperation when input is complete and valid",
+          "ValidatingInput -> PublishingError when operator is invalid or division by zero is detected",
+          "ExecutingOperation -> PublishingResult on successful computation",
+          "PublishingResult -> Idle after CalculationResult publication",
+          "PublishingError -> Idle after error CalculationResult publication"
+        ],
+        "consistency_rules": "Exactly one output publication path is taken per OperandPair request."
+      },
+      {
+        "component": "ErrorHandler",
+        "states": ["Idle", "EvaluatingError", "PublishingErrorMessage"],
+        "transitions": [
+          "Idle -> EvaluatingError on CalculationResult with status='ERROR'",
+          "Idle -> Idle on CalculationResult with status='OK'",
+          "EvaluatingError -> PublishingErrorMessage when mapped message text is available",
+          "PublishingErrorMessage -> Idle after ErrorMessage publication"
+        ],
+        "consistency_rules": "Only error results are transformed into ErrorMessage outputs."
+      },
+      {
+        "component": "DisplayUnit",
+        "states": ["Idle", "EvaluatingResult", "RenderingResult", "RenderingError", "RetryRender"],
+        "transitions": [
+          "Idle -> EvaluatingResult on CalculationResult receipt",
+          "EvaluatingResult -> RenderingResult when status='OK'",
+          "EvaluatingResult -> RenderingError when status='ERROR' or external error presentation is requested",
+          "RenderingResult -> Idle after successful VisualOutput publication",
+          "RenderingError -> Idle after successful error-oriented display update",
+          "RenderingResult -> RetryRender on rendering failure",
+          "RenderingError -> RetryRender on rendering failure",
+          "RetryRender -> Idle after successful retry or fallback text emission"
+        ],
+        "consistency_rules": "DisplayUnit never renders numeric output for error results."
+      }
+    ]
+  },
+  "management_information": {
+    "design_tools": ["JSON-based design specification", "SysML-equivalent structural and behavioral modeling approach", "Requirements traceability matrix"],
+    "resource_requirements": {
+      "modeling_approach": "Structured component/interface/state design using SysML-equivalent notation captured in JSON",
+      "engineering_resources": ["System designer", "Software designer", "Reviewer"],
+      "runtime_constraints": "Embedded-style deterministic execution with interface timing guarantees below 50ms for user-visible responses"
+    },
+    "responsibilities": {
+      "design_creation": "Software designer",
+      "design_review": "Peer reviewer",
+      "design_approval": "Software lead"
+    },
+    "training_requirements": {
+      "design_methods": "Component-based detailed design and interface contract specification training required",
+      "modeling_language": "SysML or equivalent behavioral/state modeling training required",
+      "aspice_process": "ASPICE SWE.3 detailed design work product training required"
+    },
+    "work_product_management": {
+      "storage": "uc3_a2a_pipeline/out/",
+      "version_control": "Managed under project configuration management",
+      "traceability_maintained": true
+    },
+    "process_control": {
+      "design_review_process": "Author review followed by peer review and approval gate",
+      "correction_mechanism": "Detected non-compliances are corrected and revalidated before baseline",
+      "quality_gates": ["Interface completeness review", "Behavioral consistency review", "Traceability completeness review"]
+    },
+    "process_monitoring": {
+      "design_completeness_verified": true,
+      "missing_design_elements_identified": true,
+      "monitoring_method": "Checklist-based SWE.3 compliance review against validation rules"
+    }
+  },
+  "design_traceability": {
+    "requirement_to_components": [
+      { "requirement": "FR-01", "components": ["InputHandler"] },
+      { "requirement": "FR-02", "components": ["ArithmeticEngine", "DisplayUnit"] },
+      { "requirement": "FR-03", "components": ["ArithmeticEngine", "DisplayUnit"] },
+      { "requirement": "FR-04", "components": ["ArithmeticEngine", "DisplayUnit"] },
+      { "requirement": "FR-05", "components": ["InputHandler", "ArithmeticEngine", "ErrorHandler", "DisplayUnit"] },
+      { "requirement": "UI-01", "components": ["InputHandler"] },
+      { "requirement": "UI-02", "components": ["DisplayUnit"] },
+      { "requirement": "ER-01", "components": ["ArithmeticEngine", "ErrorHandler", "DisplayUnit"] }
+    ],
+    "requirement_to_interactions": [
+      { "requirement": "FR-01", "interactions": ["FR-01-UI-01-Numeric-Input-Capture"] },
+      { "requirement": "FR-02", "interactions": ["FR-02-Addition-Execution"] },
+      { "requirement": "FR-03", "interactions": ["FR-03-Subtraction-Execution"] },
+      { "requirement": "FR-04", "interactions": ["FR-04-Multiplication-Execution"] },
+      { "requirement": "FR-05", "interactions": ["FR-05-Division-Execution-And-Protection"] },
+      { "requirement": "UI-01", "interactions": ["FR-01-UI-01-Numeric-Input-Capture"] },
+      { "requirement": "UI-02", "interactions": ["UI-02-Result-Display"] },
+      { "requirement": "ER-01", "interactions": ["ER-01-Invalid-Operation-Display", "FR-05-Division-Execution-And-Protection"] }
+    ]
+  }
+}
